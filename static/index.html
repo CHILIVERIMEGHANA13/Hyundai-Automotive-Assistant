@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyundai Automotive Assistant</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#002c5f;--sand:#e4dcd3;--bg:#f5f6f8;--card:#fff;--text:#1c2430;--mut:#667}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--blue);color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:18px;margin:0}button{cursor:pointer;border:0;border-radius:8px;padding:9px 14px;background:var(--blue);color:#fff;font-size:14px}
+button.ghost{background:transparent;border:1px solid #fff}button.sm{padding:4px 8px;font-size:12px;margin-left:4px}
+button.red{background:#b3261e}input{padding:9px;border:1px solid #bbb;border-radius:8px;font-size:14px}
+.card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 1px 4px #0002}
+
+#auth{display:none;min-height:100vh;grid-template-columns:1.1fr 1fr;font-family:Barlow,system-ui,sans-serif}
+.cluster{background:radial-gradient(120% 90% at 30% 15%,#003a7a 0%,#001a3a 62%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px}
+.cluster h2{font:600 clamp(32px,4.2vw,54px)/1.05 "Barlow Condensed",system-ui,sans-serif;margin:0;text-align:center}
+.cluster p{margin:0;color:#b9cde2;max-width:36ch;text-align:center;line-height:1.5}
+#gauge{width:min(430px,82vw);height:auto;overflow:visible}
+#needle{transform:rotate(-135deg);transform-origin:200px 200px;transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+#arc{filter:drop-shadow(0 0 6px #7cc8ff88);transition:stroke-dasharray .45s}
+.panel{background:#f3f5f8;color:#12202f;display:flex;align-items:center;justify-content:center;padding:32px}
+.fw{width:100%;max-width:380px}
+.fw h1{font:600 38px/1.1 "Barlow Condensed",system-ui,sans-serif;margin:0 0 6px;color:#002c5f}
+.fw .sub{margin:0 0 24px;color:#4b5b6c}
+.seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:#dde4ec;border-radius:999px;padding:4px;margin-bottom:26px}
+.seg .thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:#fff;border-radius:999px;box-shadow:0 1px 3px #0003;transition:transform .25s}
+.seg[data-mode=register] .thumb{transform:translateX(100%)}
+.seg button{position:relative;z-index:1;background:none;color:#12202f;font:500 15px Barlow,system-ui,sans-serif;padding:9px}
+.seg button[aria-selected=true]{font-weight:600;color:#002c5f}
+.fld{display:block;margin-bottom:20px}.fld span{display:block;font-size:14px;color:#4b5b6c;margin-bottom:2px}
+.fld input{width:100%;border:0;border-bottom:2px solid #9fb0c3;border-radius:0;background:transparent;padding:8px 2px;font:400 18px Barlow,system-ui,sans-serif;color:#12202f}
+.fld input:focus{outline:0;border-color:#002c5f}
+.pwrow{display:flex;align-items:flex-end;gap:8px}.pwrow input{flex:1}
+.pwrow button{background:none;color:#002c5f;padding:6px 4px;font-size:14px;text-decoration:underline}
+#hint{font-size:13px;color:#4b5b6c;margin-top:6px}
+.go{display:flex;align-items:center;gap:14px;width:100%;margin-top:8px;padding:6px 24px 6px 6px;border-radius:999px;background:#002c5f;color:#fff;font:600 20px "Barlow Condensed",system-ui,sans-serif}
+.go .ring{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#fff;color:#002c5f;transition:box-shadow .3s}
+.go.ready .ring{box-shadow:0 0 0 3px #ffa62b}
+button:focus-visible,input:focus-visible{outline:3px solid #ffa62b;outline-offset:2px}
+.note{margin-top:22px;font-size:13px;color:#5d6d7e}
+@media(max-width:860px){#auth{grid-template-columns:1fr}.cluster{padding:24px 16px 8px}#gauge{width:min(280px,70vw)}.cluster p{display:none}.panel{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){#needle,#arc,.seg .thumb{transition:none}}
+
+#app{display:none;grid-template-columns:380px 1fr;gap:16px;padding:16px;height:calc(100vh - 56px)}
+#docs,#chat{overflow:auto}#chat{display:flex;flex-direction:column}
+#msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:4px 6px 8px 0}
+.m{flex:none;padding:10px 16px;border-radius:12px;max-width:92%;line-height:1.55;overflow-wrap:anywhere}.u{background:var(--blue);color:#fff;align-self:flex-end}
+.b{background:#eef1f5;align-self:flex-start}.b table{border-collapse:collapse}.b td,.b th{border:1px solid #ccd;padding:4px 8px;font-size:13px}
+details{margin-top:8px;font-size:12px;color:var(--mut)}
+.row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{background:var(--sand);color:var(--text);font-size:12px;padding:5px 10px}
+table.d{width:100%;font-size:13px;border-collapse:collapse;margin-top:10px}.d td,.d th{padding:6px 4px;border-bottom:1px solid #eee;text-align:left}
+.s-Processed{color:#1a7f37}.s-Processing{color:#b7791f}.s-Failed{color:#b3261e}#err{color:#b3261e;font-size:13px}
+@media(max-width:800px){#app{grid-template-columns:1fr;height:auto}#chat{height:80vh}}
+
+body{height:100vh;display:flex;flex-direction:column}
+#app{flex:1;min-height:0;height:auto;grid-template-rows:minmax(0,1fr)}
+#chat{overflow:hidden}
+.b{max-width:100%;background:#f1f4f8}
+.b h1,.b h2,.b h3{margin:16px 0 6px;font-size:16px;color:#002c5f}.b>:first-child{margin-top:0}
+.b p{margin:6px 0}.b ul,.b ol{margin:6px 0;padding-left:22px}.b li{margin:3px 0}
+.b table{display:block;overflow-x:auto;max-width:100%;margin:10px 0;border-collapse:collapse}
+.b th{background:#002c5f;color:#fff;text-align:left}.b td,.b th{padding:7px 10px;vertical-align:top;min-width:120px}
+.b tr:nth-child(even) td{background:#fff}
+@media(max-width:860px){body{height:auto;display:block}#app{grid-template-rows:none}#chat{height:80vh}}
+</style></head><body>
+<header id="hdr" style="display:none"><h1>Hyundai Automotive Assistant</h1><button class="ghost" id="out" style="display:none" onclick="logout()">Log out</button></header>
+<div id="auth">
+<section class="cluster">
+<svg id="gauge" viewBox="0 0 400 340" role="img" aria-label="Gauge that fills as you complete the form">
+<path d="M93.93 306.07A150 150 0 1 1 306.07 306.07" fill="none" stroke="#12355f" stroke-width="14" stroke-linecap="round"/>
+<path id="arc" d="M93.93 306.07A150 150 0 1 1 306.07 306.07" pathLength="100" fill="none" stroke="#a9dcff" stroke-width="14" stroke-dasharray="0 100"/>
+<g id="ticks" stroke="#6f93bb"></g>
+<g id="needle"><line x1="200" y1="222" x2="200" y2="84" stroke="#ffa62b" stroke-width="4" stroke-linecap="round"/><circle cx="200" cy="200" r="11" fill="#ffa62b"/><circle cx="200" cy="200" r="4" fill="#001a3a"/></g>
+<text id="pct" x="200" y="288" text-anchor="middle" fill="#fff" font-size="58" font-family="Barlow Condensed,system-ui,sans-serif" font-weight="600">0</text>
+<text id="stat" x="200" y="316" text-anchor="middle" fill="#b9cde2" font-size="15" font-family="Barlow,system-ui,sans-serif">Waiting for your details</text>
+</svg>
+<h2>Your brochures, ready to answer.</h2>
+<p>Upload Hyundai brochures, then ask about features, variants and which model fits you.</p>
+</section>
+<section class="panel"><div class="fw">
+<h1 id="ttl">Welcome back</h1><p class="sub" id="sub">Sign in to open your assistant.</p>
+<div class="seg" id="seg" data-mode="login" role="tablist"><span class="thumb"></span>
+<button type="button" role="tab" data-m="login" aria-selected="true" onclick="setMode('login')">Sign in</button>
+<button type="button" role="tab" data-m="register" aria-selected="false" onclick="setMode('register')">Create account</button></div>
+<form onsubmit="event.preventDefault();auth(mode)">
+<label class="fld"><span>Email</span><input id="em" type="email" autocomplete="email" oninput="progress()"></label>
+<label class="fld"><span>Password</span><div class="pwrow"><input id="pw" type="password" autocomplete="current-password" oninput="progress()"><button type="button" onclick="const i=$('#pw');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">Show</button></div><div id="hint">0 of 8 characters</div></label>
+<button class="go" id="go" type="submit"><span class="ring"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></span><span id="golabel">Sign in</span></button>
+<div id="err" role="alert"></div></form>
+<p class="note">Answers come only from the brochures you upload.</p>
+</div></section></div>
+<div id="app">
+<div id="docs" class="card"><h3 style="margin-top:0">Brochures</h3>
+<input id="model" placeholder="Vehicle model (e.g. Alcazar)" style="width:100%"><div class="row"><input type="file" id="file" accept=".pdf"><button onclick="upload()">Upload</button></div>
+<div id="uerr" style="color:#b3261e;font-size:13px"></div>
+<table class="d"><thead><tr><th>Name</th><th>Model</th><th>Uploaded</th><th>Status</th><th></th></tr></thead><tbody id="dl"></tbody></table></div>
+<div id="chat" class="card"><div id="msgs"><div class="m b">Hi! Upload Hyundai brochures, then ask me about features, variants, comparisons or recommendations.</div></div>
+<div class="chips" id="chips"></div>
+<div class="row"><input id="q" placeholder="Ask about Hyundai vehicles…" onkeydown="if(event.key==='Enter')send()"><button id="sendbtn" onclick="send()">Send</button></div></div></div>
+<script>
+const $=s=>document.querySelector(s);let token=localStorage.getItem("t"),hist=[],timer;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SUG=["List the features of the Hyundai Alcazar","Compare Alcazar and Creta","Compare Alcazar variants","Should I buy an i20 or an Aura for a small family?","Compare Creta and Alcazar on safety and technology"];
+$("#chips").innerHTML=SUG.map(s=>`<button class="chip" onclick="$('#q').value=this.textContent;send()">${esc(s)}</button>`).join("");
+let mode="login";
+(function(){let h="";for(let i=0;i<=20;i++){const a=(-135+i*13.5)*Math.PI/180,M=i%5===0,r1=M?122:128,r2=140;
+ h+=`<line x1="${200+r1*Math.sin(a)}" y1="${200-r1*Math.cos(a)}" x2="${200+r2*Math.sin(a)}" y2="${200-r2*Math.cos(a)}" stroke-width="${M?3:1.5}"/>`}
+ $("#ticks").innerHTML=h})();
+function setMode(m){mode=m;$("#seg").dataset.mode=m;document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-selected",b.dataset.m===m));
+ const l=m==="login";$("#golabel").textContent=l?"Sign in":"Create account";$("#ttl").textContent=l?"Welcome back":"Create your account";
+ $("#sub").textContent=l?"Sign in to open your assistant.":"Set up an account to start uploading brochures.";$("#pw").autocomplete=l?"current-password":"new-password";$("#err").textContent=""}
+function setGauge(p){$("#needle").style.transform=`rotate(${-135+p*2.7}deg)`;$("#arc").setAttribute("stroke-dasharray",`${p} 100`);$("#pct").textContent=p;
+ $("#stat").textContent=p===0?"Waiting for your details":p<100?"Almost there":"Ready to start";$("#go").classList.toggle("ready",p===100)}
+function progress(){const e=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("#em").value.trim()),n=Math.min($("#pw").value.length,8);
+ $("#hint").textContent=n<8?`${n} of 8 characters`:"Password length is good";setGauge(Math.round((e?40:0)+n/8*60))}
+function sweep(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const n=$("#needle");n.style.transition="transform .9s cubic-bezier(.3,.7,.2,1)";
+ n.style.transform="rotate(135deg)";setTimeout(()=>{n.style.transform="rotate(-135deg)"},1000);setTimeout(()=>{n.style.transition="";progress()},1950)}
+function show(){const on=!!token;$("#auth").style.display=on?"none":"grid";$("#hdr").style.display=on?"flex":"none";$("#app").style.display=on?"grid":"none";$("#out").style.display=on?"":"none";if(on)loadDocs();else{progress();sweep()}}
+function logout(){localStorage.removeItem("t");token=null;hist=[];clearTimeout(timer);show()}
+async function auth(kind){const r=await fetch("/api/"+kind,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value,password:$("#pw").value})});
+ const j=await r.json();if(!r.ok){$("#err").textContent=j.detail||"Error";return}token=j.token;localStorage.setItem("t",token);$("#err").textContent="";show()}
+async function api(p,o={}){o.headers={...(o.headers||{}),Authorization:"Bearer "+token};const r=await fetch(p,o);
+ if(r.status===401){logout();throw new Error("Session expired")}if(!r.ok){let d="Error";try{d=(await r.json()).detail}catch{}throw new Error(d)}return r}
+async function loadDocs(){clearTimeout(timer);try{const d=await(await api("/api/documents")).json();
+ $("#dl").innerHTML=d.map(x=>`<tr><td title="${esc(x.error)}">${esc(x.name)}</td><td>${esc(x.model)}</td><td>${esc(x.uploaded_at)}</td><td class="s-${x.status}">${x.status}</td>
+ <td><button class="sm" onclick="openDoc(${x.id})">View</button><button class="sm red" onclick="del(${x.id})">Del</button></td></tr>`).join("")||`<tr><td colspan=5>No brochures yet.</td></tr>`;
+ if(d.some(x=>x.status==="Processing"))timer=setTimeout(loadDocs,2500)}catch(e){}}
+async function upload(){const f=$("#file").files[0],m=$("#model").value.trim();$("#uerr").textContent="";
+ if(!f||!m){$("#uerr").textContent="Choose a PDF and enter the vehicle model.";return}
+ const fd=new FormData();fd.append("file",f);fd.append("model",m);try{await api("/api/documents",{method:"POST",body:fd});$("#file").value="";loadDocs()}catch(e){$("#uerr").textContent=e.message}}
+async function openDoc(id){const b=await(await api(`/api/documents/${id}/file`)).blob();window.open(URL.createObjectURL(b))}
+async function del(id){if(confirm("Delete this brochure?")){await api("/api/documents/"+id,{method:"DELETE"});loadDocs()}}
+function add(cls,html){const d=document.createElement("div");d.className="m "+cls;d.innerHTML=html;$("#msgs").appendChild(d);$("#msgs").scrollTop=1e9;return d}
+async function send(){const q=$("#q").value.trim();if(!q)return;$("#q").value="";add("u",esc(q));const w=add("b","Thinking…");$("#sendbtn").disabled=true;
+ try{const j=await(await api("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q,history:hist})})).json();
+  w.innerHTML=DOMPurify.sanitize(marked.parse(j.answer))+(j.sources.length?`<details><summary>Sources (${j.sources.length})</summary>${j.sources.map(s=>`<p><b>[${s.id}]</b> ${esc(s.doc)}, p.${s.page}<br>${esc(s.snippet)}…</p>`).join("")}</details>`:"");
+  hist.push({role:"user",content:q},{role:"assistant",content:j.answer})}catch(e){w.textContent="Error: "+e.message}
+ $("#sendbtn").disabled=false;$("#msgs").scrollTop=1e9}
+show();
+</script></body></html>
