@@ -120,9 +120,50 @@ function progress(){const e=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("#em").value.tri
 function sweep(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const n=$("#needle");n.style.transition="transform .9s cubic-bezier(.3,.7,.2,1)";
  n.style.transform="rotate(135deg)";setTimeout(()=>{n.style.transform="rotate(-135deg)"},1000);setTimeout(()=>{n.style.transition="";progress()},1950)}
 function show(){const on=!!token;$("#auth").style.display=on?"none":"grid";$("#hdr").style.display=on?"flex":"none";$("#app").style.display=on?"grid":"none";$("#out").style.display=on?"":"none";if(on)loadDocs();else{progress();sweep()}}
-function logout(){localStorage.removeItem("t");token=null;hist=[];clearTimeout(timer);show()}
-async function auth(kind){const r=await fetch("/api/"+kind,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value,password:$("#pw").value})});
- const j=await r.json();if(!r.ok){$("#err").textContent=j.detail||"Error";return}token=j.token;localStorage.setItem("t",token);$("#err").textContent="";show()}
+function logout(){
+    localStorage.removeItem("t");
+    token=null;
+    hist=[];
+    clearTimeout(timer);
+
+    $("#msgs").innerHTML='<div class="m b">Hi! Upload Hyundai brochures, then ask me about features, variants, comparisons or recommendations.</div>';
+    $("#dl").innerHTML="";
+    $("#q").value="";
+    $("#uerr").textContent="";
+
+    show();
+}
+async function auth(kind){
+    const r=await fetch("/api/"+kind,{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+            email:$("#em").value,
+            password:$("#pw").value
+        })
+    });
+
+    const j=await r.json();
+
+    if(!r.ok){
+        $("#err").textContent=j.detail||"Error";
+        return;
+    }
+
+    token=j.token;
+    localStorage.setItem("t",token);
+
+    hist=[];
+    clearTimeout(timer);
+
+    $("#msgs").innerHTML='<div class="m b">Hi! Upload Hyundai brochures, then ask me about features, variants, comparisons or recommendations.</div>';
+    $("#dl").innerHTML="";
+    $("#q").value="";
+    $("#uerr").textContent="";
+    $("#err").textContent="";
+
+    show();
+}
 async function api(p,o={}){o.headers={...(o.headers||{}),Authorization:"Bearer "+token};const r=await fetch(p,o);
  if(r.status===401){logout();throw new Error("Session expired")}if(!r.ok){let d="Error";try{d=(await r.json()).detail}catch{}throw new Error(d)}return r}
 async function loadDocs(){clearTimeout(timer);try{const d=await(await api("/api/documents")).json();

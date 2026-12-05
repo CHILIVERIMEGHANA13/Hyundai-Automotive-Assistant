@@ -20,7 +20,8 @@ if os.path.exists(_envp):
             _k, _v = _l.split("=", 1)
             os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-DATA = os.getenv("DATA_DIR", "data")
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.getenv("DATA_DIR", os.path.join(BASE, "data"))
 SECRET = os.getenv("SECRET_KEY", "dev-secret-change-me")
 API_KEY = os.getenv("ANTHROPIC_API_KEY")
 LLM_MODEL = os.getenv("LLM_MODEL", "claude-sonnet-5-5")
@@ -171,13 +172,14 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 def retrieve(uid, q, k=6):
     with closing(db()) as c:
-        rows = c.execute("SELECT ch.page, ch.text, d.name, d.model FROM chunks ch JOIN documents d ON d.id=ch.doc_id "
+        rows = c.execute("SELECT ch.id, ch.doc_id, ch.page, ch.text, d.name, d.model FROM chunks ch JOIN documents d ON d.id=ch.doc_id "
                          "WHERE d.user_id=? AND d.status='Processed'", (uid,)).fetchall()
     named = [m for m in MODELS if re.search(rf"\b{re.escape(m)}\b", q.lower())]
     missing = [m for m in named if not any(m in r["model"].lower() or m in r["name"].lower() for r in rows)]
     if not rows:
         return [], missing
     qx = q + " " + BOOST if (named or COMPARE.search(q)) else q
+    qx = re.sub(r"\b(variant|trim)s\b", r"\1", qx, flags=re.I)   # brochures say "Variant"
     vec = TfidfVectorizer(ngram_range=(1, 2), stop_words="english", sublinear_tf=True)
     X = vec.fit_transform([r["text"] for r in rows])
     sims = cosine_similarity(vec.transform([qx]), X).ravel()
@@ -198,6 +200,23 @@ def retrieve(uid, q, k=6):
         seen.add(key)
         r = rows[i]
         out.append({"doc": r["name"], "model": r["model"], "page": r["page"], "text": r["text"]})
+    if re.search(r"\b(variants?|trims?)\b", q, re.I):
+        # variant grids need the whole page (header row + every feature row), not small fragments
+        pages = {}
+        for i in order[:60]:
+            r = rows[i]
+            if re.search(r"\bvariant\b", r["text"], re.I) and \
+               (not named or any(m in r["model"].lower() or m in r["name"].lower() for m in named)):
+                pages.setdefault((r["doc_id"], r["page"]), r)
+            if len(pages) >= 4:
+                break
+        full = []
+        for (d, pg), r in pages.items():
+            txt = "\n".join(x["text"] for x in sorted((x for x in rows if x["doc_id"] == d and x["page"] == pg), key=lambda x: x["id"]))
+            full.append({"doc": r["name"], "model": r["model"], "page": pg, "text": txt[:7000]})
+        keys = {(f["doc"], f["page"]) for f in full}
+        out = full + [o for o in out if (o["doc"], o["page"]) not in keys]
+        out = out[:10]
     return out, missing
 
 SYSTEM = """You are a Hyundai automotive consultant. Answer ONLY from the numbered brochure excerpts provided.
@@ -255,8 +274,8 @@ def chat(b: ChatIn, uid: int = Depends(user_id)):
     except Exception as e:
         raise HTTPException(502, f"LLM error: {e}")
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=os.path.join(BASE, "static")), name="static")
 
 @app.get("/")
 def index():
-    return FileResponse("static/index.html")
+    return FileResponse(os.path.join(BASE, "static", "index.html"))
