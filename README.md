@@ -1,28 +1,48 @@
-# Hyundai Automotive Assistant (RAG)
+# Hyundai Automotive Assistant
 
-AI consultant that answers questions about Hyundai vehicles using **only** uploaded PDF brochures.
+An AI-powered chatbot that helps users understand Hyundai vehicles using information from uploaded PDF brochures.
 
-**Features:** email/password auth (JWT, PBKDF2) · brochure upload/view/delete with status tracking · background PDF parsing + chunking + indexing (SQLite) · TF-IDF retrieval with per-vehicle retrieval for comparisons · LLM answers with tables and `[S#]` source citations · explicit "not supported by brochures" behaviour.
+## Features
+- User registration and login
+- Upload, view and delete PDF brochures
+- Ask questions about Hyundai vehicles
+- Compare vehicle models and variants
+- AI-generated answers with source references
+- Account-specific document management
 
-## Stack
-FastAPI, SQLite, pypdf, scikit-learn (TF-IDF), Anthropic API, vanilla JS frontend.
+## Technologies Used
+- Python and FastAPI
+- HTML, CSS and JavaScript
+- SQLite
+- PyPDF
+- Scikit-learn (TF-IDF)
+- Google Gemini API
+- JWT Authentication
 
-## Run locally
+## How to Run
+
+1. Clone the repository.
+2. Install dependencies:
+
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env   # fill values, then export them (or set in shell)
+```
+
+3. Configure the required environment variables in a `.env` file.
+4. Start the application:
+
+```bash
 uvicorn app:app --reload
 ```
-Open http://localhost:8000, register, upload brochures (e.g. Alcazar, Creta, i20, Aura), and chat.
-Without `ANTHROPIC_API_KEY` the app still works and shows the top matching brochure passages.
 
-## Deploy (Render)
-New Web Service → connect repo → Build: `pip install -r requirements.txt` → Start: `uvicorn app:app --host 0.0.0.0 --port $PORT`
-→ add env vars `SECRET_KEY`, `ANTHROPIC_API_KEY`. Add a persistent disk mounted at `/data` and set `DATA_DIR=/data` so uploads survive restarts.
+5. Open `http://localhost:8000` in your browser.
 
-## Architecture
-PDF → per-page text → 1000-char chunks (200 overlap) → SQLite. Query → detect vehicle names → TF-IDF top chunks per vehicle → LLM with strict "answer only from excerpts" prompt → answer + sources.
+## Deployment
 
-## Limitations
-TF-IDF is lexical (swap in embeddings + a vector DB to improve); scanned PDFs need OCR; free hosting may sleep.
+The application is deployed using Render.
+
+Live Application: https://hyundai-automotive-assistant.onrender.com
+
+## GitHub Repository
+
+https://github.com/CHILIVERIMEGHANA13/Hyundai-Automotive-Assistant
